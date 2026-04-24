@@ -131,7 +131,6 @@ smart-doc-analyzer/
 │
 ├── docs/
 │   ├── architecture.md      ← Technical deep-dive
-│   └── interview_guide.md   ← Resume bullets + Q&A + report outline
 │
 ├── scripts/
 │   ├── run.sh               ← One-click setup + launch (with flags)
