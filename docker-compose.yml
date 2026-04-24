@@ -1,0 +1,78 @@
+version: "3.9"
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  Smart Document Analyzer – Docker Compose
+#  Services: app (Streamlit), chromadb (vector store), ollama (optional LLM)
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── Main Application ──────────────────────────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: smart-doc-analyzer
+    ports:
+      - "8501:8501"
+    volumes:
+      # Persist user uploads, processed docs, and vector store
+      - ./data/uploads:/app/data/uploads
+      - ./data/processed:/app/data/processed
+      - ./data/vectorstore:/app/data/vectorstore
+      - ./logs:/app/logs
+    env_file:
+      - .env
+    environment:
+      # Override ChromaDB to use the dedicated service
+      - CHROMA_PERSIST_DIR=/app/data/vectorstore
+    depends_on:
+      - chromadb
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/_stcore/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ── ChromaDB (standalone server mode, optional) ───────────────────────────
+  # By default the app uses ChromaDB in embedded mode (no separate process).
+  # Uncomment this service if you want a standalone ChromaDB HTTP server.
+  #
+  # chromadb:
+  #   image: chromadb/chroma:latest
+  #   container_name: smart-doc-chroma
+  #   ports:
+  #     - "8000:8000"
+  #   volumes:
+  #     - ./data/vectorstore:/chroma/chroma
+  #   environment:
+  #     - IS_PERSISTENT=TRUE
+  #     - PERSIST_DIRECTORY=/chroma/chroma
+  #   restart: unless-stopped
+
+  # Placeholder so 'depends_on: chromadb' above doesn't fail when running
+  # with embedded Chroma (the default).
+  chromadb:
+    image: busybox
+    container_name: smart-doc-chroma-placeholder
+    command: ["sh", "-c", "echo 'Using embedded ChromaDB – no server needed.' && sleep infinity"]
+
+  # ── Ollama (optional local LLM) ───────────────────────────────────────────
+  # Uncomment if you want to run a local model via Ollama.
+  #
+  # ollama:
+  #   image: ollama/ollama:latest
+  #   container_name: smart-doc-ollama
+  #   ports:
+  #     - "11434:11434"
+  #   volumes:
+  #     - ollama_models:/root/.ollama
+  #   restart: unless-stopped
+  #   # Pull a model on first start (replace llama3 with your preferred model)
+  #   entrypoint: ["/bin/sh", "-c", "ollama serve & sleep 5 && ollama pull llama3 && wait"]
+
+volumes:
+  ollama_models:
+    driver: local
